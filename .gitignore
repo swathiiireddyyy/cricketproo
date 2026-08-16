@@ -1,0 +1,25 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor directories
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Logs
+*.log
+npm-debug.log*
+
+# Dependency directories (if ever used)
+node_modules/
+
+# Local environment files
+.env
+.env.local
+
+# Build output (if ever added)
+dist/
+build/

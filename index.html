@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CricketPro - Tournament Management</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+    :root {
+      /* Pistachio Green + White Theme */
+      --bg-primary: #f6fff2;        
+      --bg-secondary: #edf7e7;      
+      --bg-card: #ffffff;           
+      --bg-pitch: #f9fff7;          
+      --bg-header: #8fcf86;         
+      --border: #cfe7c3;            
+      --border-light: #b5dca6;      
+      
+      /* Primary - Pistachio Green */
+      --primary: #7fbd72;           
+      --primary-dark: #5e9b58;
+      --primary-glow: rgba(127, 189, 114, 0.18);
+      
+      /* Accent - Soft garden green */
+      --accent: #a7d18f;            
+      --accent-dark: #7da76a;
+      --accent-glow: rgba(167, 209, 143, 0.2);
+      
+      /* Sky Blue - for special highlights */
+      --sky: #6bb8ff;
+      --sky-glow: rgba(107, 184, 255, 0.14);
+      
+      /* Pitch Brown */
+      --pitch-brown: #8a5a33;
+      --pitch-light: #b38657;
+      
+      /* White - boundary/stumps */
+      --white: #ffffff;
+      --off-white: #f7fff4;
+      
+      /* Text */
+      --text-primary: #233427;      
+      --text-secondary: #4f6a4b;    
+      --text-muted: #6b8068;        
+      --text-dim: #7a9478;          
+      
+      /* Status Colors */
+      --red: #e05b6d;
+      --blue: #4f90d8;
+      --purple: #9a67db;
+      --orange: #f2a64a;
+      
+      /* Dimensions */
+      --sidebar-width: 248px;
+      --header-height: 64px;
+      --radius: 10px;
+      --radius-lg: 16px;
+      --transition: all 0.25s ease;
+      
+      /* Shadows */
+      --shadow-card: 0 4px 24px rgba(127, 189, 114, 0.16);
+      --shadow-glow: 0 0 20px rgba(127, 189, 114, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-primary);
+      background-image: 
+        repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 40px,
+          rgba(127, 189, 114, 0.035) 40px,
+          rgba(127, 189, 114, 0.035) 80px
+        );
+      color: var(--text-primary);
+      overflow-x: hidden;
+    }
+    
+    a { text-decoration: none; color: inherit; }
+    button { cursor: pointer; font-family: inherit; }
+    input, select, textarea { font-family: inherit; }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar {
+      width: var(--sidebar-width);
+      background: linear-gradient(180deg, #9fd691 0%, #7fbd72 100%);
+      border-right: 1px solid var(--border);
+      box-shadow: 4px 0 20px rgba(127, 189, 114, 0.18);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+    .main-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      height: var(--header-height);
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      z-index: 50;
+    }
+    .main-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 2rem;
+      position: relative;
+    }
+
+    /* Sidebar Items */
+    .brand {
+      height: var(--header-height);
+      display: flex;
+      align-items: center;
+      padding: 0 1.5rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--white);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-list { flex: 1; overflow-y: auto; padding: 1rem 0; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      padding: 0.75rem 1.5rem;
+      color: var(--text-secondary);
+      transition: var(--transition);
+      gap: 0.75rem;
+    }
+    .nav-item:hover, .nav-item.active {
+      background: var(--bg-secondary);
+      color: var(--primary);
+      border-right: 3px solid var(--primary);
+    }
+    .nav-divider {
+      padding: 1rem 1.5rem 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(74,222,128,0.3), transparent);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius);
+      font-weight: 500;
+      font-size: 0.9rem;
+      transition: var(--transition);
+      border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #000;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border-color: var(--border-light);
+    }
+    .btn-secondary:hover { background: var(--bg-header); border-color: var(--primary); }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.1);
+      color: var(--red);
+      border-color: rgba(248, 113, 113, 0.2);
+    }
+    .btn-danger:hover { background: var(--red); color: #000; }
+    .btn-icon { padding: 0.25rem 0.5rem; }
+
+    /* Tables */
+    .table-responsive { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-secondary); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
+    tr { transition: var(--transition); }
+    tr:hover { background: rgba(74, 222, 128, 0.05); }
+
+    /* Forms */
+    .form-group { margin-bottom: 1rem; }
+    .form-label { display: block; margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-secondary); }
+    .form-control {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      color: var(--text-primary);
+      transition: var(--transition);
+    }
+    .form-control:focus { outline: none; border-color: var(--primary); box-shadow: var(--shadow-glow); }
+    
+    /* Grid */
+    .grid { display: grid; gap: 1.5rem; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+      z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal {
+      background: #112b09; border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+      width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);
+    }
+    .modal-header h3 { color: var(--text-primary); font-size: 1.1rem; font-weight: 600; }
+    .modal-close { background: none; border: none; color: var(--text-secondary); font-size: 1.2rem; cursor: pointer; padding: .25rem; }
+    .modal-body { padding: 1.5rem; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: .75rem; padding: 1rem 1.5rem; border-top: 1px solid var(--border); }
+
+    /* Toasts */
+    .toast {
+      position: fixed; bottom: 1.5rem; right: 1.5rem; padding: .75rem 1.25rem;
+      border-radius: 8px; font-size: .9rem; font-weight: 500; z-index: 9999;
+      transform: translateY(20px); opacity: 0; transition: all .3s ease; max-width: 350px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast-success { background: #166534; border: 1px solid #16a34a; color: #dcfce7; }
+    .toast-error { background: #7f1d1d; border: 1px solid #dc2626; color: #fee2e2; }
+    .toast-info { background: #1e3a5f; border: 1px solid #3b82f6; color: #dbeafe; }
+
+    /* Utilities */
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-4 { gap: 1rem; }
+    .text-center { text-align: center; }
+    .text-sm { font-size: 0.875rem; }
+    .text-lg { font-size: 1.125rem; }
+    .font-bold { font-weight: 700; }
+    .mt-4 { margin-top: 1rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mb-6 { margin-bottom: 1.5rem; }
+    
+    .badge {
+      padding: 0.25rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+    }
+    .badge-active { background: rgba(74, 222, 128, 0.2); color: var(--primary); }
+    .badge-upcoming { background: rgba(251, 191, 36, 0.2); color: var(--accent); }
+    .badge-completed { background: rgba(134, 239, 172, 0.1); color: var(--text-secondary); }
+
+    /* Landing Page Hero */
+    .hero {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: radial-gradient(circle at center, #1e4010 0%, var(--bg-primary) 70%);
+      position: relative;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: repeating-radial-gradient(circle at center, transparent 0, transparent 40px, rgba(255,255,255,0.03) 41px, rgba(255,255,255,0.03) 42px);
+    }
+    .hero-content { position: relative; z-index: 10; max-width: 800px; padding: 2rem; }
+    .hero-title { font-size: 4rem; font-weight: 800; margin-bottom: 1rem; color: var(--white); text-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+    .hero-subtitle { font-size: 1.5rem; color: var(--primary); margin-bottom: 2rem; }
+    
+    /* Loading screen */
+    .loader-overlay {
+      position: fixed; inset: 0; background: var(--bg-primary); z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .spinner {
+      width: 50px; height: 50px; border: 3px solid var(--border);
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    
+    .points-qualify { border-left: 3px solid var(--primary); background: rgba(74, 222, 128, 0.03); }
+    .points-eliminated { border-left: 3px solid var(--red); background: rgba(248, 113, 113, 0.03); }
+  </style>
+</head>
+<body>
+  <div id="loader" class="loader-overlay">
+    <div class="spinner"></div>
+    <div class="mt-4 text-primary font-bold">Warming up the pitch...</div>
+  </div>
+  <div id="app"></div>
+
+  <script>
+    // ===== STATE =====
+    const state = {
+      loggedIn: true, // Auto login for demo
+      currentUser: { name: 'Admin', role: 'admin' },
+      page: '',
+      params: {}
+    };
+
+    let db;
+    let SQL;
+
+    // ===== DB HELPERS =====
+    async function initDB() {
+      SQL = await initSqlJs({
+        locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${file}`
+      });
+      const saved = localStorage.getItem('cricketdb');
+      if (saved) {
+        try {
+          const buf = Uint8Array.from(atob(saved), c => c.charCodeAt(0));
+          db = new SQL.Database(buf);
+        } catch(e) {
+          console.error("Corrupt DB", e);
+          initNewDB();
+        }
+      } else {
+        initNewDB();
+      }
+      document.getElementById('loader').style.display = 'none';
+    }
+
+    function initNewDB() {
+      db = new SQL.Database();
+      createSchema();
+      seedData();
+      saveDB();
+    }
+
+    function saveDB() {
+      const data = db.export();
+      const b64 = btoa(String.fromCharCode(...data));
+      localStorage.setItem('cricketdb', b64);
+    }
+
+    function runSQL(sql, params=[]) {
+      try {
+        db.run(sql, params);
+        saveDB();
+        return true;
+      } catch (e) {
+        console.error(e);
+        showToast(e.message, 'error');
+        return false;
+      }
+    }
+
+    function getRows(sql, params=[]) {
+      try {
+        const stmt = db.prepare(sql);
+        stmt.bind(params);
+        const rows = [];
+        while (stmt.step()) {
+          rows.push(stmt.getAsObject());
+        }
+        stmt.free();
+        return rows;
+      } catch (e) {
+        console.error(e);
+        return [];
+      }
+    }
+
+    function genId(prefix='id') {
+      return prefix + '_' + Date.now() + '_' + Math.random().toString(36).substr(2,9);
+    }
+
+    // ===== SCHEMA =====
+    function createSchema() {
+      const schema = `
+        CREATE TABLE IF NOT EXISTS tournaments (
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT DEFAULT 'College', format TEXT DEFAULT 'T20',
+          status TEXT DEFAULT 'upcoming', start_date TEXT, end_date TEXT, reg_deadline TEXT,
+          max_teams INTEGER DEFAULT 8, venue_id TEXT, description TEXT, prize_pool INTEGER DEFAULT 0,
+          reg_fee INTEGER DEFAULT 0, stage_format TEXT DEFAULT 'Group + Knockout', win_points INTEGER DEFAULT 2,
+          tie_points INTEGER DEFAULT 1, dls_enabled INTEGER DEFAULT 1, super_over INTEGER DEFAULT 1,
+          organizer TEXT DEFAULT 'Admin', created_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS venues (
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, location TEXT, capacity INTEGER, pitch_type TEXT, description TEXT
+        );
+        CREATE TABLE IF NOT EXISTS teams (
+          id TEXT PRIMARY KEY, tournament_id TEXT, name TEXT NOT NULL, captain_name TEXT, coach_name TEXT,
+          manager_name TEXT, logo_color TEXT DEFAULT '#22c55e', established TEXT, created_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS players (
+          id TEXT PRIMARY KEY, team_id TEXT, name TEXT NOT NULL, jersey_no INTEGER, role TEXT DEFAULT 'Batsman',
+          batting_style TEXT DEFAULT 'Right-hand Bat', bowling_style TEXT DEFAULT 'Right-arm Medium',
+          injury_status TEXT DEFAULT 'Fit', age INTEGER, created_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS matches (
+          id TEXT PRIMARY KEY, tournament_id TEXT, team1_id TEXT, team2_id TEXT, venue_id TEXT, match_date TEXT,
+          match_time TEXT DEFAULT '10:00', match_no INTEGER, status TEXT DEFAULT 'upcoming', toss_winner_id TEXT,
+          toss_decision TEXT, winning_team_id TEXT, win_margin TEXT, win_type TEXT, mom_player_id TEXT, created_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS innings (
+          id TEXT PRIMARY KEY, match_id TEXT, batting_team_id TEXT, innings_no INTEGER, total_runs INTEGER DEFAULT 0,
+          wickets INTEGER DEFAULT 0, overs REAL DEFAULT 0, extras INTEGER DEFAULT 0, wide INTEGER DEFAULT 0,
+          no_ball INTEGER DEFAULT 0, bye INTEGER DEFAULT 0, leg_bye INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS batting_scores (
+          id TEXT PRIMARY KEY, innings_id TEXT, player_id TEXT, batting_position INTEGER, runs INTEGER DEFAULT 0,
+          balls INTEGER DEFAULT 0, fours INTEGER DEFAULT 0, sixes INTEGER DEFAULT 0, strike_rate REAL DEFAULT 0,
+          dismissal_type TEXT DEFAULT 'not out', bowler_id TEXT, fielder_id TEXT
+        );
+        CREATE TABLE IF NOT EXISTS bowling_figures (
+          id TEXT PRIMARY KEY, innings_id TEXT, player_id TEXT, overs REAL DEFAULT 0, maidens INTEGER DEFAULT 0,
+          runs INTEGER DEFAULT 0, wickets INTEGER DEFAULT 0, economy REAL DEFAULT 0, wides INTEGER DEFAULT 0, no_balls INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS points_table (
+          id TEXT PRIMARY KEY, tournament_id TEXT, team_id TEXT, played INTEGER DEFAULT 0, won INTEGER DEFAULT 0,
+          lost INTEGER DEFAULT 0, tied INTEGER DEFAULT 0, no_result INTEGER DEFAULT 0, points INTEGER DEFAULT 0,
+          runs_for INTEGER DEFAULT 0, overs_for REAL DEFAULT 0, runs_against INTEGER DEFAULT 0, overs_against REAL DEFAULT 0, nrr REAL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS notifications (
+          id TEXT PRIMARY KEY, type TEXT DEFAULT 'info', title TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT
+        );
+      `;
+      db.run(schema);
+    }
+
+    function seedData() {
+      // Venues
+      runSQL(`INSERT INTO venues (id, name, location, capacity, pitch_type) VALUES 
+        ('v1', 'University Cricket Ground', 'Mumbai', 5000, 'Grass'),
+        ('v2', 'Corporate Sports Complex', 'Bangalore', 2000, 'Artificial Turf'),
+        ('v3', 'School Sports Ground', 'Delhi', 1500, 'Clay'),
+        ('v4', 'Community Park Ground', 'Chennai', 3000, 'Grass')`);
+
+      // Tournaments
+      runSQL(`INSERT INTO tournaments (id, name, type, format, status, start_date, end_date, venue_id, max_teams, prize_pool) VALUES
+        ('t1', 'IPL Campus Cup 2024', 'College', 'T20', 'active', '2024-06-01', '2024-08-31', 'v1', 8, 50000),
+        ('t2', 'Corporate Cricket Shield 2024', 'Corporate', 'T20', 'active', '2024-06-15', '2024-09-15', 'v2', 6, 0),
+        ('t3', 'School Championship Trophy 2024', 'School', 'T10', 'upcoming', '2024-08-01', '2024-09-30', 'v3', 12, 0),
+        ('t4', 'Community League 2023', 'Community', 'ODI', 'completed', '2023-01-01', '2023-12-31', 'v4', 10, 0)`);
+
+      // Teams
+      const teams = [
+        ['tm1', 't1', 'Royal Strikers', 'Rohit Sharma Jr', 'Anil Gupta', '#dc2626'],
+        ['tm2', 't1', 'Thunder Kings', 'Virat Singh', 'Suresh Mehta', '#7c3aed'],
+        ['tm3', 't1', 'Golden Eagles', 'MS Dhoni Jr', 'Ravi Pillai', '#d97706'],
+        ['tm4', 't1', 'Blue Warriors', 'KL Rahul Jr', 'Pradeep Kumar', '#2563eb'],
+        ['tm5', 't1', 'Red Lions', 'Hardik Patel', 'Sanjay Verma', '#dc2626'],
+        ['tm6', 't1', 'Green Panthers', 'Shubman Das', 'Vikram Joshi', '#16a34a'],
+        ['tm7', 't1', 'Purple Titans', 'Rishabh Sharma', 'Ajay Singh', '#7c3aed'],
+        ['tm8', 't1', 'Orange Rockets', 'Ishan Kishan Jr', 'Manish Tiwari', '#ea580c']
+      ];
+      for(let t of teams) {
+        runSQL(`INSERT INTO teams (id, tournament_id, name, captain_name, coach_name, logo_color) VALUES (?,?,?,?,?,?)`, t);
+      }
+
+      // Players
+      const players = [
+        ['p1', 'tm1', 'Rohit Sharma Jr', 45, 'Batsman', 'Right-hand Bat', 'Right-arm Medium', 22],
+        ['p2', 'tm1', 'Jasprit Kumar', 99, 'Bowler', 'Right-hand Bat', 'Right-arm Fast', 24],
+        ['p3', 'tm2', 'Virat Singh', 18, 'Batsman', 'Right-hand Bat', 'Right-arm Medium', 23],
+        ['p4', 'tm2', 'Bumrah Das', 93, 'Bowler', 'Right-hand Bat', 'Right-arm Fast', 25],
+        ['p5', 'tm3', 'MS Dhoni Jr', 7, 'Wicket-Keeper', 'Right-hand Bat', 'Right-arm Medium', 26],
+        ['p6', 'tm3', 'Ravindra Jadav', 8, 'All-Rounder', 'Left-hand Bat', 'Left-arm Spin', 24],
+        ['p7', 'tm4', 'KL Rahul Jr', 1, 'Batsman', 'Right-hand Bat', 'Right-arm Medium', 22],
+        ['p8', 'tm4', 'Mohammed Star', 54, 'Bowler', 'Right-hand Bat', 'Right-arm Fast', 24],
+        ['p9', 'tm5', 'Hardik Patel', 33, 'All-Rounder', 'Right-hand Bat', 'Right-arm Medium-Fast', 27],
+        ['p10', 'tm5', 'Ashwin Patel', 99, 'Bowler', 'Right-hand Bat', 'Right-arm Off-Spin', 28],
+        ['p11', 'tm6', 'Shubman Das', 63, 'Batsman', 'Right-hand Bat', 'Right-arm Medium', 21],
+        ['p12', 'tm6', 'Yuzi Chahal', 10, 'Bowler', 'Right-hand Bat', 'Right-arm Leg-Spin', 27],
+        ['p13', 'tm7', 'Rishabh Sharma', 17, 'Wicket-Keeper', 'Left-hand Bat', 'Right-arm Medium', 25],
+        ['p14', 'tm7', 'Arshdeep Kaur', 2, 'Bowler', 'Left-hand Bat', 'Left-arm Fast-Medium', 23],
+        ['p15', 'tm8', 'Ishan Kishan Jr', 32, 'Wicket-Keeper', 'Left-hand Bat', 'Right-arm Medium', 24],
+        ['p16', 'tm8', 'T Natarajan', 11, 'Bowler', 'Left-hand Bat', 'Left-arm Fast-Medium', 29]
+      ];
+      for(let p of players) {
+        runSQL(`INSERT INTO players (id, team_id, name, jersey_no, role, batting_style, bowling_style, age) VALUES (?,?,?,?,?,?,?,?)`, p);
+      }
+
+      // Matches
+      runSQL(`INSERT INTO matches (id, tournament_id, team1_id, team2_id, venue_id, match_date, status, winning_team_id, win_margin, win_type, mom_player_id) VALUES
+        ('m1', 't1', 'tm1', 'tm2', 'v1', '2024-06-05', 'completed', 'tm1', '34', 'runs', 'p1'),
+        ('m2', 't1', 'tm3', 'tm4', 'v1', '2024-06-06', 'completed', 'tm3', '5', 'wickets', 'p5'),
+        ('m3', 't1', 'tm5', 'tm6', 'v1', '2024-06-08', 'completed', 'tm5', '28', 'runs', 'p9'),
+        ('m4', 't1', 'tm7', 'tm8', 'v1', '2024-06-09', 'completed', 'tm8', '3', 'wickets', 'p15'),
+        ('m5', 't1', 'tm1', 'tm3', 'v1', '2024-06-12', 'completed', 'tm1', '12', 'runs', 'p2'),
+        ('m6', 't1', 'tm2', 'tm4', 'v1', '2024-06-13', 'completed', 'tm2', '6', 'wickets', 'p3'),
+        ('m7', 't1', 'tm1', 'tm4', 'v1', '2024-06-16', 'live', NULL, NULL, NULL, NULL),
+        ('m8', 't1', 'tm2', 'tm3', 'v1', '2024-07-20', 'upcoming', NULL, NULL, NULL, NULL),
+        ('m9', 't1', 'tm5', 'tm7', 'v1', '2024-07-21', 'upcoming', NULL, NULL, NULL, NULL),
+        ('m10', 't1', 'tm6', 'tm8', 'v1', '2024-07-22', 'upcoming', NULL, NULL, NULL, NULL)`);
+
+      // Points Table
+      const pts = [
+        ['tm1',6,5,1,10,1050,118,920,120,1.24],
+        ['tm2',6,4,2,8,950,120,900,120,0.87],
+        ['tm3',6,4,2,8,940,120,910,120,0.45],
+        ['tm4',6,3,3,6,880,120,890,120,0.12],
+        ['tm5',6,3,3,6,850,120,880,120,-0.23],
+        ['tm6',6,2,4,4,800,120,880,120,-0.67],
+        ['tm7',6,1,5,2,750,120,890,120,-0.98],
+        ['tm8',6,0,6,0,700,120,950,120,-1.80]
+      ];
+      for(let pt of pts) {
+        runSQL(`INSERT INTO points_table (id, tournament_id, team_id, played, won, lost, points, runs_for, overs_for, runs_against, overs_against, nrr) VALUES (?, 't1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ['pt_'+pt[0], ...pt]);
+      }
+
+      // Notifications
+      const notifs = [
+        ['n1', 'info', 'Match reminder', 'Royal Strikers vs Blue Warriors tomorrow at 10 AM'],
+        ['n2', 'success', 'Result', 'Royal Strikers beat Thunder Kings by 34 runs'],
+        ['n3', 'warning', 'Schedule change', 'Match 8 rescheduled to July 20'],
+        ['n4', 'warning', 'Alert', 'Registration deadline for School Championship is Aug 1'],
+        ['n5', 'success', 'Result', 'Golden Eagles beat Blue Warriors by 5 wickets'],
+        ['n6', 'info', 'Reminder', 'Finals scheduled for Aug 31 at University Cricket Ground'],
+        ['n7', 'info', 'Info', 'New team Green Panthers registered for IPL Campus Cup'],
+        ['n8', 'success', 'Result', 'Orange Rockets won their first match against Purple Titans']
+      ];
+      for(let n of notifs) {
+        runSQL(`INSERT INTO notifications (id, type, title, message) VALUES (?,?,?,?)`, n);
+      }
+    }
+
+    // ===== UI HELPERS =====
+    function showToast(message, type='success') {
+      const toast = document.createElement('div');
+      toast.className = `toast toast-${type}`;
+      toast.innerHTML = `${type==='success'?'✅':type==='error'?'❌':'ℹ️'} ${message}`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.classList.add('show'), 10);
+      setTimeout(() => { toast.classList.remove('show'); setTimeout(()=>toast.remove(), 300); }, 3000);
+    }
+
+    function openModal(title, content, onSubmitStr) {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML = `
+        <div class="modal">
+          <div class="modal-header">
+            <h3>${title}</h3>
+            <button onclick="closeModal()" class="modal-close">✕</button>
+          </div>
+          <div class="modal-body">${content}</div>
+          <div class="modal-footer">
+            <button onclick="closeModal()" class="btn btn-secondary">Cancel</button>
+            <button onclick="${onSubmitStr}" class="btn btn-primary">Save</button>
+          </div>
+        </div>
+      `;
+      overlay.onclick = e => { if(e.target===overlay) closeModal(); };
+      document.body.appendChild(overlay);
+      overlay.style.animation = 'fadeIn 0.2s ease';
+    }
+
+    function closeModal() {
+      const overlay = document.querySelector('.modal-overlay');
+      if (overlay) overlay.remove();
+    }
+
+    // ===== ROUTER =====
+    function router() {
+      const hash = window.location.hash || '#/';
+      const [path, ...queryParts] = hash.slice(1).split('?');
+      const segments = path.split('/').filter(Boolean);
+      state.page = segments[0] || 'landing';
+      state.params = { id: segments[1] };
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (['landing','login','register'].includes(state.page)) {
+        app.innerHTML = renderPage();
+      } else {
+        app.innerHTML = `
+          <div class="layout">
+            ${renderSidebar()}
+            <div class="main-wrapper">
+              ${renderHeader()}
+              <main id="main-content" class="main-content">${renderPage()}</main>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderSidebar() {
+      const navItems = [
+        { icon: '🏠', label: 'Dashboard', page: 'dashboard' },
+        { icon: '━', type: 'divider', label: 'TOURNAMENTS' },
+        { icon: '🏆', label: 'Tournaments', page: 'tournaments' },
+        { icon: '📅', label: 'Schedule', page: 'schedule' },
+        { icon: '🏟️', label: 'Venues', page: 'venues' },
+        { icon: '━', type: 'divider', label: 'TEAMS & PLAYERS' },
+        { icon: '🤝', label: 'Teams', page: 'teams' },
+        { icon: '👤', label: 'Players', page: 'players' },
+        { icon: '━', type: 'divider', label: 'MATCH CENTER' },
+        { icon: '🏏', label: 'Live Match', page: 'match', param: 'm7' },
+        { icon: '📊', label: 'Standings', page: 'standings' },
+        { icon: '━', type: 'divider', label: 'ADMIN' },
+        { icon: '🔔', label: 'Notifications', page: 'notifications' },
+        { icon: '⚙️', label: 'Settings', page: 'settings' },
+      ];
+
+      return `
+        <div class="sidebar">
+          <div class="brand">🏏 CricketPro</div>
+          <div class="nav-list">
+            ${navItems.map(item => {
+              if (item.type === 'divider') return `<div class="nav-divider">${item.label}</div>`;
+              const link = item.param ? `#/${item.page}/${item.param}` : `#/${item.page}`;
+              const active = state.page === item.page ? 'active' : '';
+              return `<a href="${link}" class="nav-item ${active}"><span>${item.icon}</span> ${item.label}</a>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      return `
+        <div class="header">
+          <div class="text-lg font-bold capitalize">${state.page.replace('-',' ')}</div>
+          <div class="flex items-center gap-4">
+            <a href="#/notifications" class="btn btn-icon">🔔</a>
+            <div class="flex items-center gap-2">
+              <div style="width:32px; height:32px; border-radius:50%; background:var(--primary); color:#000; display:flex; align-items:center; justify-content:center; font-weight:bold;">A</div>
+              <span>Admin</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ===== PAGES =====
+    function renderPage() {
+      switch(state.page) {
+        case 'landing': return renderLanding();
+        case 'dashboard': return renderDashboard();
+        case 'tournaments': return renderTournaments();
+        case 'teams': return renderTeams();
+        case 'players': return renderPlayers();
+        case 'venues': return renderVenues();
+        case 'match': return renderMatch(state.params.id);
+        case 'standings': return renderStandings();
+        case 'settings': return renderSettings();
+        case 'notifications': return renderNotifications();
+        case 'schedule': return renderSchedule();
+        default: return `<h2>Under Construction</h2><p>Page ${state.page} is coming soon.</p>`;
+      }
+    }
+
+    function renderLanding() {
+      return `
+        <div class="hero">
+          <div class="hero-content">
+            <h1 class="hero-title">🏏 CricketPro</h1>
+            <p class="hero-subtitle">Manage Every Ball. Track Every Run.</p>
+            <div class="flex gap-4 justify-center mt-4">
+              <a href="#/dashboard" class="btn btn-primary" style="font-size: 1.2rem; padding: 1rem 2rem;">Start Your Tournament</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDashboard() {
+      const tourneys = getRows(`SELECT count(*) as c FROM tournaments WHERE status='active'`)[0].c;
+      const teams = getRows(`SELECT count(*) as c FROM teams`)[0].c;
+      const players = getRows(`SELECT count(*) as c FROM players`)[0].c;
+      const matches = getRows(`SELECT count(*) as c FROM matches WHERE status='live'`)[0].c;
+
+      const recent = getRows(`
+        SELECT m.*, t1.name as t1_name, t2.name as t2_name, w.name as w_name
+        FROM matches m 
+        JOIN teams t1 ON m.team1_id = t1.id 
+        JOIN teams t2 ON m.team2_id = t2.id
+        LEFT JOIN teams w ON m.winning_team_id = w.id
+        WHERE m.status = 'completed' ORDER BY m.match_date DESC LIMIT 5
+      `);
+
+      return `
+        <div class="flex justify-between items-center mb-6">
+          <h2>Dashboard</h2>
+          <div class="flex gap-2">
+            <button class="btn btn-primary" onclick="showTournamentModal()">+ New Tournament</button>
+            <button class="btn btn-secondary" onclick="showTeamModal()">+ Register Team</button>
+          </div>
+        </div>
+        <div class="grid grid-4 mb-6">
+          <div class="card text-center"><div class="text-2xl font-bold text-primary">${tourneys}</div><div class="text-sm text-secondary">Active Tournaments</div></div>
+          <div class="card text-center"><div class="text-2xl font-bold text-primary">${teams}</div><div class="text-sm text-secondary">Registered Teams</div></div>
+          <div class="card text-center"><div class="text-2xl font-bold text-primary">${players}</div><div class="text-sm text-secondary">Players</div></div>
+          <div class="card text-center"><div class="text-2xl font-bold text-accent">${matches}</div><div class="text-sm text-secondary">Live Matches</div></div>
+        </div>
+        
+        <div class="grid grid-2">
+          <div class="card">
+            <h3 class="mb-4">Recent Results</h3>
+            ${recent.map(r => `
+              <div class="flex justify-between items-center mb-2 pb-2" style="border-bottom:1px solid var(--border-light)">
+                <div>
+                  <div class="font-bold">${r.t1_name} vs ${r.t2_name}</div>
+                  <div class="text-sm text-secondary">${r.w_name} won by ${r.win_margin} ${r.win_type}</div>
+                </div>
+                <div class="badge badge-completed">Completed</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="card">
+             <h3 class="mb-4">Live & Upcoming</h3>
+             <a href="#/match/m7" class="btn btn-primary" style="width:100%; justify-content:center; margin-bottom:1rem;">🔴 Royal Strikers vs Blue Warriors</a>
+             <p class="text-sm text-secondary text-center">Click to open Live Match Scoring</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTournaments() {
+      const rows = getRows(`SELECT t.*, v.name as venue_name FROM tournaments t LEFT JOIN venues v ON t.venue_id = v.id ORDER BY t.start_date DESC`);
+      
+      return `
+        <div class="flex justify-between items-center mb-6">
+          <h2>Tournaments</h2>
+          <button class="btn btn-primary" onclick="showTournamentModal()">+ New Tournament</button>
+        </div>
+        <div class="card table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th><th>Format</th><th>Status</th><th>Dates</th><th>Venue</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td class="font-bold">${r.name}</td>
+                  <td>${r.format} (${r.type})</td>
+                  <td><span class="badge badge-${r.status}">${r.status}</span></td>
+                  <td class="text-sm">${r.start_date} to ${r.end_date}</td>
+                  <td>${r.venue_name || '-'}</td>
+                  <td>
+                    <button class="btn btn-icon" onclick="deleteTournament('${r.id}')">🗑️</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function showTournamentModal() {
+      const vRows = getRows(`SELECT id, name FROM venues`);
+      const vOpts = vRows.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+      const content = `
+        <div class="form-group"><label class="form-label">Tournament Name</label><input type="text" id="t_name" class="form-control"></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Type</label><select id="t_type" class="form-control"><option>College</option><option>Corporate</option><option>School</option></select></div>
+          <div class="form-group"><label class="form-label">Format</label><select id="t_format" class="form-control"><option>T20</option><option>T10</option><option>ODI</option></select></div>
+          <div class="form-group"><label class="form-label">Start Date</label><input type="date" id="t_start" class="form-control"></div>
+          <div class="form-group"><label class="form-label">End Date</label><input type="date" id="t_end" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Venue</label><select id="t_venue" class="form-control">${vOpts}</select></div>
+        </div>
+      `;
+      openModal('New Tournament', content, 'saveTournament()');
+    }
+    window.saveTournament = function() {
+      const id = genId('t');
+      const name = document.getElementById('t_name').value;
+      const type = document.getElementById('t_type').value;
+      const format = document.getElementById('t_format').value;
+      const start = document.getElementById('t_start').value;
+      const end = document.getElementById('t_end').value;
+      const venue = document.getElementById('t_venue').value;
+      
+      runSQL(`INSERT INTO tournaments (id, name, type, format, start_date, end_date, venue_id) VALUES (?,?,?,?,?,?,?)`,
+        [id, name, type, format, start, end, venue]);
+      closeModal(); showToast('Tournament created'); render();
+    };
+    window.deleteTournament = function(id) {
+      if(confirm('Delete tournament?')) { runSQL(`DELETE FROM tournaments WHERE id=?`, [id]); showToast('Deleted'); render(); }
+    };
+
+    function renderTeams() {
+      const rows = getRows(`SELECT t.*, tr.name as tr_name FROM teams t LEFT JOIN tournaments tr ON t.tournament_id = tr.id ORDER BY t.name`);
+      return `
+        <div class="flex justify-between items-center mb-6">
+          <h2>Teams</h2>
+          <button class="btn btn-primary" onclick="showTeamModal()">+ Register Team</button>
+        </div>
+        <div class="grid grid-3">
+          ${rows.map(r => `
+            <div class="card">
+              <div class="flex items-center gap-4 mb-4">
+                <div style="width:48px;height:48px;background:${r.logo_color};border-radius:50%;"></div>
+                <div>
+                  <div class="font-bold text-lg">${r.name}</div>
+                  <div class="text-sm text-secondary">${r.tr_name || 'No Tournament'}</div>
+                </div>
+              </div>
+              <div class="text-sm mb-1"><strong>Captain:</strong> ${r.captain_name}</div>
+              <div class="text-sm mb-4"><strong>Coach:</strong> ${r.coach_name}</div>
+              <div class="flex gap-2">
+                <button class="btn btn-danger" style="flex:1" onclick="deleteTeam('${r.id}')">Delete</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    
+    function showTeamModal() {
+      const tRows = getRows(`SELECT id, name FROM tournaments`);
+      const tOpts = tRows.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+      const content = `
+        <div class="form-group"><label class="form-label">Team Name</label><input type="text" id="tm_name" class="form-control"></div>
+        <div class="form-group"><label class="form-label">Tournament</label><select id="tm_tourney" class="form-control">${tOpts}</select></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Captain</label><input type="text" id="tm_cap" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Coach</label><input type="text" id="tm_coach" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Theme Color</label><input type="color" id="tm_color" class="form-control" value="#22c55e"></div>
+        </div>
+      `;
+      openModal('Register Team', content, 'saveTeam()');
+    }
+    window.saveTeam = function() {
+      const id = genId('tm');
+      const name = document.getElementById('tm_name').value;
+      const tid = document.getElementById('tm_tourney').value;
+      const cap = document.getElementById('tm_cap').value;
+      const coach = document.getElementById('tm_coach').value;
+      const color = document.getElementById('tm_color').value;
+      
+      runSQL(`INSERT INTO teams (id, tournament_id, name, captain_name, coach_name, logo_color) VALUES (?,?,?,?,?,?)`,
+        [id, tid, name, cap, coach, color]);
+      // init points table
+      runSQL(`INSERT INTO points_table (id, tournament_id, team_id) VALUES (?,?,?)`, [genId('pt'), tid, id]);
+      closeModal(); showToast('Team registered'); render();
+    };
+    window.deleteTeam = function(id) {
+      if(confirm('Delete team?')) { runSQL(`DELETE FROM teams WHERE id=?`, [id]); showToast('Deleted'); render(); }
+    };
+
+    function renderPlayers() {
+      const rows = getRows(`SELECT p.*, t.name as team_name FROM players p LEFT JOIN teams t ON p.team_id = t.id LIMIT 50`);
+      return `
+        <div class="flex justify-between items-center mb-6">
+          <h2>Players</h2>
+          <button class="btn btn-primary" onclick="showPlayerModal()">+ Add Player</button>
+        </div>
+        <div class="card table-responsive">
+          <table>
+            <thead><tr><th>#</th><th>Name</th><th>Team</th><th>Role</th><th>Style</th><th>Age</th></tr></thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td>${r.jersey_no}</td>
+                  <td class="font-bold">${r.name}</td>
+                  <td>${r.team_name}</td>
+                  <td>${r.role}</td>
+                  <td class="text-sm text-secondary">${r.batting_style} / ${r.bowling_style}</td>
+                  <td>${r.age}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function showPlayerModal() {
+      const tRows = getRows(`SELECT id, name FROM teams`);
+      const tOpts = tRows.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+      const content = `
+        <div class="form-group"><label class="form-label">Player Name</label><input type="text" id="p_name" class="form-control"></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Team</label><select id="p_team" class="form-control">${tOpts}</select></div>
+          <div class="form-group"><label class="form-label">Jersey #</label><input type="number" id="p_jersey" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Role</label><select id="p_role" class="form-control"><option>Batsman</option><option>Bowler</option><option>All-Rounder</option><option>Wicket-Keeper</option></select></div>
+          <div class="form-group"><label class="form-label">Age</label><input type="number" id="p_age" class="form-control"></div>
+        </div>
+      `;
+      openModal('Add Player', content, 'savePlayer()');
+    }
+    window.savePlayer = function() {
+      const id = genId('p');
+      runSQL(`INSERT INTO players (id, team_id, name, jersey_no, role, age) VALUES (?,?,?,?,?,?)`,
+        [id, document.getElementById('p_team').value, document.getElementById('p_name').value, document.getElementById('p_jersey').value, document.getElementById('p_role').value, document.getElementById('p_age').value]);
+      closeModal(); showToast('Player added'); render();
+    };
+
+    function renderVenues() {
+      const rows = getRows(`SELECT * FROM venues`);
+      return `
+        <h2>Venues</h2>
+        <div class="grid grid-2 mt-6">
+          ${rows.map(r => `
+            <div class="card">
+              <div class="font-bold text-lg mb-2">${r.name}</div>
+              <div class="text-sm text-secondary mb-1">📍 ${r.location} | 👥 Cap: ${r.capacity}</div>
+              <div class="text-sm text-secondary">🌱 Pitch: ${r.pitch_type}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderStandings() {
+      const rows = getRows(`
+        SELECT pt.*, t.name, t.logo_color 
+        FROM points_table pt 
+        JOIN teams t ON pt.team_id = t.id 
+        WHERE pt.tournament_id = 't1' 
+        ORDER BY pt.points DESC, pt.nrr DESC
+      `);
+      return `
+        <h2>Standings - IPL Campus Cup</h2>
+        <div class="card table-responsive mt-6">
+          <table>
+            <thead>
+              <tr><th>Pos</th><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => {
+                let cls = '';
+                if(i<4) cls = 'points-qualify';
+                else if(i>5) cls = 'points-eliminated';
+                return `
+                <tr class="${cls}">
+                  <td class="font-bold">${i+1}</td>
+                  <td class="font-bold" style="color:${r.logo_color}">${r.name}</td>
+                  <td>${r.played}</td><td>${r.won}</td><td>${r.lost}</td>
+                  <td class="font-bold text-lg text-primary">${r.points}</td>
+                  <td class="text-sm ${r.nrr>=0?'text-primary':'text-red'}">${r.nrr>0?'+':''}${r.nrr.toFixed(2)}</td>
+                </tr>
+              `}).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderSchedule() {
+      const rows = getRows(`
+        SELECT m.*, t1.name as t1_name, t2.name as t2_name 
+        FROM matches m JOIN teams t1 ON m.team1_id=t1.id JOIN teams t2 ON m.team2_id=t2.id 
+        ORDER BY m.match_date
+      `);
+      return `
+        <h2>Schedule</h2>
+        <div class="card mt-6">
+          ${rows.map(r => `
+            <div class="flex justify-between items-center mb-4 pb-4" style="border-bottom:1px solid var(--border-light)">
+              <div>
+                <div class="text-sm text-secondary mb-1">📅 ${r.match_date}</div>
+                <div class="font-bold text-lg">${r.t1_name} vs ${r.t2_name}</div>
+              </div>
+              <span class="badge badge-${r.status}">${r.status.toUpperCase()}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderNotifications() {
+      const rows = getRows(`SELECT * FROM notifications ORDER BY id DESC`);
+      return `
+        <h2>Notifications</h2>
+        <div class="grid mt-6">
+          ${rows.map(r => `
+            <div class="card flex gap-4 items-start">
+              <div class="text-2xl">${r.type==='success'?'✅':r.type==='warning'?'⚠️':'ℹ️'}</div>
+              <div>
+                <div class="font-bold mb-1">${r.title}</div>
+                <div class="text-sm text-secondary">${r.message}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      return `
+        <h2>Settings</h2>
+        <div class="card mt-6 max-w-lg">
+          <h3 class="mb-4">Database Operations</h3>
+          <p class="text-sm text-secondary mb-4">Resetting the database will clear all your data and restore the initial seed data.</p>
+          <button class="btn btn-danger" onclick="resetDB()">Factory Reset Database</button>
+        </div>
+      `;
+    }
+    window.resetDB = function() {
+      if(confirm('Are you absolutely sure? All data will be lost.')) {
+        localStorage.removeItem('cricketdb');
+        window.location.reload();
+      }
+    };
+
+    let overCount = 0;
+    let ballCount = 0;
+    let score = 0;
+    let wickets = 0;
+    function renderMatch(matchId) {
+      if(!matchId) return `<h2>No match selected</h2>`;
+      return `
+        <div class="flex justify-between items-center mb-6">
+          <h2>Live Scoring <span class="badge badge-active">LIVE</span></h2>
+        </div>
+        <div class="grid grid-2">
+          <div class="card text-center" style="background:var(--bg-pitch); border-color:var(--pitch-brown);">
+            <div class="text-xl font-bold mb-2 text-accent">Royal Strikers</div>
+            <div class="text-sm text-secondary mb-4">Batting</div>
+            <div style="font-size:4rem; font-weight:800; line-height:1;" id="score-display">0/0</div>
+            <div class="text-lg text-secondary mt-2">Overs: <span id="over-display">0.0</span> (20)</div>
+          </div>
+          
+          <div class="card">
+             <h3 class="mb-4 text-center">Score Ball</h3>
+             <div class="grid grid-4 gap-2 mb-4">
+               <button class="btn btn-secondary" onclick="addRun(0)">0</button>
+               <button class="btn btn-secondary" onclick="addRun(1)">1</button>
+               <button class="btn btn-secondary" onclick="addRun(2)">2</button>
+               <button class="btn btn-secondary" onclick="addRun(3)">3</button>
+             </div>
+             <div class="grid grid-2 gap-2 mb-4">
+               <button class="btn btn-primary" onclick="addRun(4)">4 (Four)</button>
+               <button class="btn btn-primary" onclick="addRun(6)">6 (Six)</button>
+             </div>
+             <div class="grid grid-3 gap-2">
+               <button class="btn btn-secondary" onclick="addExtra('wd')">Wide</button>
+               <button class="btn btn-secondary" onclick="addExtra('nb')">No Ball</button>
+               <button class="btn btn-danger" onclick="addWicket()">Wicket</button>
+             </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.addRun = function(r) {
+      score += r;
+      ballCount++;
+      if(ballCount === 6) { overCount++; ballCount = 0; }
+      updateScoreboard();
+    }
+    window.addExtra = function(type) { score += 1; updateScoreboard(); }
+    window.addWicket = function() { 
+      wickets++; ballCount++;
+      if(ballCount === 6) { overCount++; ballCount = 0; }
+      updateScoreboard(); 
+    }
+    function updateScoreboard() {
+      document.getElementById('score-display').innerText = `${score}/${wickets}`;
+      document.getElementById('over-display').innerText = `${overCount}.${ballCount}`;
+    }
+
+    // INIT
+    initDB().then(() => {
+      router();
+      window.addEventListener('hashchange', router);
+    });
+
+  </script>
+</body>
+</html>
