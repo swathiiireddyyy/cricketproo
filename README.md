@@ -159,4 +159,4 @@ This project is licensed under the **MIT License** — see LICENSE for details.
 
 ---
 
-Made with love | Built for cricket lovers everywhere...
+Made with love | Built for cricket lovers everywhere
